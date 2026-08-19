@@ -1,0 +1,17 @@
+YouTubeToSmash-*.zip
+staging/
+reports/
+vendor/
+natsu.png
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+dist/
+build/
+*.egg-info/
+
+# Local deployment scripts currently contain collection-specific policy and
+# depend on non-redistributable third-party datasets. They are not public API.
+tools/ssbu_mod_merge/ssbu_mod_merge/batch_remap.py
+tools/ssbu_mod_merge/ssbu_mod_merge/deploy_batch.py
