@@ -9,12 +9,26 @@ The project does not include game files, decrypted assets, clean databases, mod 
 - Read-only discovery of shared MSBT/XMSBT, PRC/PRCXML/PRCX, and narration NUS3AUDIO files.
 - SHA-256 comparison of duplicates and replacements.
 - Semantic XMSBT and PRC patch comparison.
-- Costume-slot auditing that distinguishes physical vanilla replacements from configured high slots.
+- Costume-slot auditing that distinguishes physical vanilla replacements from configured high slots and auxiliary-only effects.
+- Nested package-root discovery for downloads shaped like `Package/Actual Mod/fighter/...`.
+- CSS preview checks that require a slot-numbered `chara_1` BNTX container.
 - Collision-free dry allocation plans for moving replacements to `c08+`.
 - Staged PRC/MSBT merge generation through user-supplied conversion tools.
 - JSON and Markdown reports suitable for other applications, including mod managers.
+- Shareable JSON reports with host paths redacted by default; absolute paths require an explicit opt-in.
 
-Direct deployment and fully automatic extra-slot configuration generation are intentionally not part of the first public release. Those operations require additional format data, dependency licensing work, and stronger transactional validation.
+The packaged commands remain read-only or staging-only. The `tools/` directory also contains advanced, parameterized deployment helpers. They default to dry runs, require an explicit `--apply`, write an incremental journal after every operation, and keep overwritten files in a separate backup tree. Fully automatic extra-slot configuration still requires a separately obtained compatible filesystem dataset whose license permits the user's use.
+
+## Lessons encoded in the tools
+
+- A visible filename conflict is not necessarily a semantic conflict; compare records against a clean file from the same game version.
+- A download may contain an extra wrapper directory. Asset and configuration paths must be interpreted relative to the effective mod root.
+- A screenshot on a download page is not proof that the installed package contains a working CSS preview. Verify the actual `chara_1` BNTX file for every target slot.
+- Result, camera, or victory-theme content can contain slot-like paths without being a costume. Auxiliary-only packages should not be reslotted automatically.
+- Increasing `color_num` is insufficient by itself. Added slots require the correct `cNN_index` and `cNN_group` metadata, compatible Arcropolis directory configuration, and contiguous visible allocation where required by the active setup.
+- Removable-media deployment may outlast an interactive command window. Work must be resumable and journaled incrementally rather than recording a manifest only at the end.
+- Only the root mod `config.json` is package metadata; a nested file with the same name may be a slot asset and must not be silently exempted.
+- Diagnostic reports are often uploaded publicly. Host paths and discovered executable locations must be redacted unless the user explicitly opts in.
 
 ## Installation
 
@@ -58,9 +72,26 @@ ssbu-slot-plan `
   --markdown '.\output\plan.md'
 ```
 
+## Advanced deployment helpers
+
+These helpers are intentionally separate from the installed console commands:
+
+```powershell
+# Preview an overlay deployment.
+python tools\deploy_corrective_slots.py --mods 'X:\ultimate\mods' --overlay '.\reviewed-overlay' --backup 'X:\backups\operation-001'
+
+# Apply the same reviewed plan and write an incremental journal.
+python tools\deploy_corrective_slots.py --mods 'X:\ultimate\mods' --overlay '.\reviewed-overlay' --backup 'X:\backups\operation-001' --apply
+
+# Preview its rollback; add --apply only after review.
+python tools\rollback_slot_deployment.py --mods 'X:\ultimate\mods' --backup 'X:\backups\operation-001'
+```
+
 ## Safety model
 
-Scanning, auditing, and planning are read-only. Generated artifacts are written only to explicit output paths. Source mods and clean game files are never silently modified. A future deployment feature must remain a separate command with validation, backups, manifests, and rollback.
+Scanning, auditing, and planning are read-only. Generated artifacts are written only to explicit output paths. Source mods and clean game files are never silently modified. Deployment remains a separate advanced command with validation, backups, an incremental journal, and rollback.
+
+Advanced deployment helpers preserve that separation: dry run is the default, mutation requires `--apply`, backups must live outside the active mods directory, and rollback verifies that a journal belongs to the selected mods root.
 
 ## Documentation
 

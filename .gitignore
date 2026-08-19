@@ -2,7 +2,7 @@ YouTubeToSmash-*.zip
 staging/
 reports/
 vendor/
-natsu.png
+/*.png
 __pycache__/
 *.py[cod]
 .pytest_cache/

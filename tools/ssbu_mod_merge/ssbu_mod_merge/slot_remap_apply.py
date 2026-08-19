@@ -41,7 +41,6 @@ def update_fighter_slot_count(xml_source: Path, fighter: str, color_num: int, ad
     tree = ET.parse(xml_source)
     root = tree.getroot()
     color_hash = hash40("color_num")
-    slot_hash = hash40(f"n{added_slot:02d}_index")
     record = None
     for candidate in root.find("list").findall("struct"):
         if any(node.tag == "string" and (node.text or "").strip() == fighter for node in candidate):
@@ -53,17 +52,19 @@ def update_fighter_slot_count(xml_source: Path, fighter: str, color_num: int, ad
     if color is None:
         raise ValueError(f"color_num missing for fighter: {fighter}")
     color.text = str(color_num)
-    slot = next((node for node in record if node.attrib.get("hash") == slot_hash), None)
-    if slot is None:
-        slot = ET.SubElement(record, "byte", {"hash": slot_hash})
-    slot.text = "0"
+    for field in (f"c{added_slot:02d}_index", f"c{added_slot:02d}_group"):
+        field_hash = hash40(field)
+        node = next((candidate for candidate in record if candidate.attrib.get("hash") == field_hash), None)
+        if node is None:
+            node = ET.SubElement(record, "byte", {"hash": field_hash})
+        node.text = "0"
     ET.indent(root, space="  ")
     xml_output.parent.mkdir(parents=True, exist_ok=True)
     tree.write(xml_output, encoding="utf-8", xml_declaration=True)
 
 
 def ensure_fighter_slots(xml_source: Path, fighter: str, color_num: int, slots: list[int], xml_output: Path) -> None:
-    """Raise a fighter's count and add missing slot indices without rewriting existing indices."""
+    """Raise a fighter's count and add the index/group metadata required by added slots."""
     import xml.etree.ElementTree as ET
 
     tree = ET.parse(xml_source)
@@ -80,10 +81,11 @@ def ensure_fighter_slots(xml_source: Path, fighter: str, color_num: int, slots: 
         raise ValueError(f"color_num missing for fighter: {fighter}")
     color.text = str(max(int(color.text or 0), color_num))
     for slot_number in slots:
-        slot_hash = hash40(f"n{slot_number:02d}_index")
-        if not any(node.attrib.get("hash") == slot_hash for node in record):
-            node = ET.SubElement(record, "byte", {"hash": slot_hash})
-            node.text = "0"
+        for field in (f"c{slot_number:02d}_index", f"c{slot_number:02d}_group"):
+            field_hash = hash40(field)
+            if not any(node.attrib.get("hash") == field_hash for node in record):
+                node = ET.SubElement(record, "byte", {"hash": field_hash})
+                node.text = "0"
     ET.indent(root, space="  ")
     xml_output.parent.mkdir(parents=True, exist_ok=True)
     tree.write(xml_output, encoding="utf-8", xml_declaration=True)

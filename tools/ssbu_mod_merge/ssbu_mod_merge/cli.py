@@ -3,7 +3,7 @@ from __future__ import annotations
 import argparse
 from pathlib import Path
 
-from .scanner import build_report, render_markdown, write_json
+from .scanner import build_report, redact_report_paths, render_markdown, write_json
 
 
 def parser() -> argparse.ArgumentParser:
@@ -12,6 +12,7 @@ def parser() -> argparse.ArgumentParser:
     result.add_argument("--base", required=True, type=Path, help="Path containing clean game files")
     result.add_argument("--json", type=Path, help="Optional JSON report destination")
     result.add_argument("--markdown", type=Path, help="Optional Markdown report destination")
+    result.add_argument("--include-absolute-paths", action="store_true", help="Opt in to host paths in JSON output")
     return result
 
 
@@ -22,6 +23,8 @@ def main() -> int:
     if not args.base.is_dir():
         raise SystemExit(f"Base directory not found: {args.base}")
     report = build_report(args.mods, args.base)
+    if not args.include_absolute_paths:
+        report = redact_report_paths(report)
     if args.json:
         write_json(report, args.json)
     markdown = render_markdown(report)

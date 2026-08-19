@@ -15,6 +15,8 @@ The workflow is deliberately separated into phases:
 
 No analysis phase writes to the mod collection or clean input tree.
 
+Scanner and audit CLIs redact input roots, source paths, and discovered executable locations by default. `--include-absolute-paths` is an explicit local-debugging opt-in; reusable Python functions retain real paths internally so staged conversion can operate correctly.
+
 ## Shared-file merge model
 
 A binary replacement is meaningful only relative to the clean file from the same game version. For each source, the semantic merger calculates `modded - clean`. Non-overlapping changes can be combined. Different values assigned to the same semantic key are reported as conflicts and are not silently resolved.
@@ -36,6 +38,18 @@ The scanner identifies narration archive collisions. Semantic entry extraction a
 Physical files in `c00-c07` count as vanilla costume replacements. Low slots referenced only as sources in an Arcropolis configuration do not count as replacements. Existing `c08+` slots are reserved before the planner allocates the lowest available high slot.
 
 Reachability is checked conservatively against `color_num` in a user-supplied XML conversion of `ui_chara_db.prc`. Runtime plugins may extend behavior beyond this static view, so reachability warnings remain advisory.
+
+`effective_mod_root` recognizes a sole child containing standard asset directories when the outer package does not contain assets itself. Shared-file paths are canonicalized relative to that effective root, preventing wrappers from hiding conflicts or portraits.
+
+The auditor treats model/body, motion/body, fighter voice, and portrait paths as costume evidence. Slot-like content without that evidence is classified as `auxiliary_only` and excluded from the remap planner. A CSS preview requires `chara_1_<fighter>_<slot>.bntx` under `ui/replace` or `ui/replace_patch` and a `BNTX` file signature.
+
+## Added-slot correctness
+
+An added costume requires more than increasing `color_num`. Each visible slot must be contiguous from `c08`, have `cNN_index` and `cNN_group` fields in `ui_chara_db`, provide the relevant CSS portrait classes, and have ARCropolis directory inheritance and file registration in `config.json`. The previous helper incorrectly emitted `nNN_index`; the corrected helper emits `cNN_index` plus `cNN_group` and is covered by regression tests.
+
+`prepare_corrective_deployment.py` applies a reviewed JSON slot specification to a separate staged database XML. `generate_added_slot_config.py` accepts an explicit path to a separately obtained FighterSort-compatible checkout; none of its code or datasets are bundled.
+
+`deploy_corrective_slots.py` installs a reviewed overlay only with `--apply`. It writes `deployment-journal.json` before mutation and rewrites it after each copied or already-installed file so interruption remains observable and resumable. Overwritten originals are retained under the chosen backup root. `rollback_slot_deployment.py` defaults to a dry run and verifies the journal's recorded mods root before restoring anything.
 
 ## Privacy and redistribution boundaries
 

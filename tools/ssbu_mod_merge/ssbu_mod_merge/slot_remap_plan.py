@@ -4,6 +4,8 @@ import json
 from collections import defaultdict
 from pathlib import Path
 
+from .mod_roots import effective_mod_root
+
 
 def build_remap_plan(audit: dict[str, object], mods_root: Path) -> dict[str, object]:
     by_fighter: dict[str, list[dict[str, object]]] = defaultdict(list)
@@ -16,7 +18,9 @@ def build_remap_plan(audit: dict[str, object], mods_root: Path) -> dict[str, obj
         mappings: list[dict[str, object]] = []
         current_color = max((entry["installed_color_num"] or 8 for entry in entries), default=8)
         for entry in sorted(entries, key=lambda item: item["mod"].lower()):
-            mod_dir = mods_root / entry["mod"]
+            if entry.get("classification") == "auxiliary_only":
+                continue
+            mod_dir, _ = effective_mod_root(mods_root / entry["mod"])
             has_config = (mod_dir / "config.json").is_file()
             for source_slot in entry["vanilla_replacements"]:
                 target_slot = 8

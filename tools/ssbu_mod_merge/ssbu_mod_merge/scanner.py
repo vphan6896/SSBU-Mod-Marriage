@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
 import re
@@ -9,6 +10,8 @@ from collections import defaultdict
 from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Iterable
+
+from .mod_roots import effective_mod_root
 
 
 KNOWN_FILES = {
@@ -54,10 +57,11 @@ def normalized_relative(path: Path, root: Path) -> str:
 def scan_mods(mods_root: Path) -> list[ModFile]:
     found: list[ModFile] = []
     for mod_dir in sorted((p for p in mods_root.iterdir() if p.is_dir()), key=lambda p: p.name.lower()):
-        for path in mod_dir.rglob("*"):
+        asset_root, _ = effective_mod_root(mod_dir)
+        for path in asset_root.rglob("*"):
             if not path.is_file():
                 continue
-            relative = normalized_relative(path, mod_dir)
+            relative = normalized_relative(path, asset_root)
             kind = KNOWN_FILES.get(relative)
             if kind is None:
                 continue
@@ -216,6 +220,19 @@ def build_report(mods_root: Path, base_root: Path) -> dict[str, object]:
 def write_json(report: dict[str, object], path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(report, indent=2), encoding="utf-8")
+
+
+def redact_report_paths(report: dict[str, object]) -> dict[str, object]:
+    """Return a shareable report without host filesystem or executable paths."""
+    result = copy.deepcopy(report)
+    result["mods_root"] = "$MODS_ROOT"
+    result["base_root"] = "$CLEAN_BASE_ROOT"
+    for name, item in result["base_files"].items():
+        item["source"] = f"$CLEAN_BASE_ROOT/{name}"
+    for item in result["files"]:
+        item["source"] = f"$MODS_ROOT/{item['mod']}/{item['path']}"
+    result["external_tools"] = {name: bool(path) for name, path in result["external_tools"].items()}
+    return result
 
 
 def render_markdown(report: dict[str, object]) -> str:

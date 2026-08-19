@@ -1,16 +1,20 @@
+import json
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
 
-from ssbu_mod_merge.scanner import build_report, prcxml_assignments, xmsbt_entries
+from ssbu_mod_merge.scanner import build_report, prcxml_assignments, redact_report_paths, scan_mods, xmsbt_entries
 from ssbu_mod_merge.semantic_merge import binary_delta, hash40, leaf_nodes, merge_assignments, remove_xmsbt_labels, write_full_prc_xml
 from ssbu_mod_merge.slot_audit import audit_slots
 from ssbu_mod_merge.slot_remap_plan import build_remap_plan
-from ssbu_mod_merge.slot_remap_apply import clone_config_slot, update_fighter_slot_count
+from ssbu_mod_merge.slot_remap_apply import clone_config_slot, ensure_fighter_slots, update_fighter_slot_count
 import xml.etree.ElementTree as ET
 
 
 class ScannerTests(unittest.TestCase):
+    REPOSITORY_ROOT = Path(__file__).resolve().parents[3]
     def test_xmsbt_utf16(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / "msg_name.xmsbt"
@@ -53,6 +57,18 @@ class ScannerTests(unittest.TestCase):
             self.assertEqual(before, after)
             self.assertEqual(0, report["write_operations"])
             self.assertEqual("full_replacement_collision", report["collisions"][0]["classification"])
+
+    def test_shareable_report_redacts_host_paths(self):
+        report = {
+            "mods_root": "private/mods", "base_root": "private/base",
+            "base_files": {"msg_name.msbt": {"source": "private/base/msg_name.msbt"}},
+            "files": [{"mod": "Synthetic", "path": "ui/message/msg_name.xmsbt", "source": "private/mods/Synthetic/file"}],
+            "external_tools": {"converter": "private/bin/converter"},
+        }
+        redacted = redact_report_paths(report)
+        self.assertEqual("$MODS_ROOT", redacted["mods_root"])
+        self.assertNotIn("private", json.dumps(redacted))
+        self.assertEqual("private/mods", report["mods_root"])
 
     def test_semantic_xmsbt_conflict(self):
         with tempfile.TemporaryDirectory() as temp:
@@ -108,6 +124,68 @@ class ScannerTests(unittest.TestCase):
             self.assertTrue(by_mod["B"]["preserves_all_original_slots"])
             self.assertEqual([], by_mod["B"]["potentially_unreachable_slots"])
 
+    def test_nested_package_root_and_bntx_portrait_are_detected(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            wrapped = root / "mods/Wrapped Package/Actual Mod"
+            model = wrapped / "fighter/mario/model/body/c01/model.numdlb"
+            portrait = wrapped / "ui/replace/chara/chara_1/chara_1_mario_01.bntx"
+            model.parent.mkdir(parents=True)
+            portrait.parent.mkdir(parents=True)
+            model.write_bytes(b"synthetic")
+            portrait.write_bytes(b"BNTXsynthetic")
+            xml = root / "db.xml"
+            xml.write_text('<struct><list><struct><string hash="0x0771179CD6">mario</string><byte hash="0x090CE65AE1">8</byte></struct></list></struct>', encoding="utf-8")
+            report = audit_slots(root / "mods", xml)
+            entry = report["entries"][0]
+            self.assertEqual("Actual Mod", entry["nested_package_root"])
+            self.assertEqual([1], entry["css_portrait_slots"])
+            self.assertEqual([], entry["missing_css_portrait_slots"])
+
+    def test_scanner_canonicalizes_nested_shared_file_path(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp) / "mods"
+            target = root / "Wrapped/Inner/ui/message/msg_name.xmsbt"
+            target.parent.mkdir(parents=True)
+            target.write_text('<xmsbt><entry label="hero"><text>Hero</text></entry></xmsbt>', encoding="utf-16")
+            files = scan_mods(root)
+            self.assertEqual("ui/message/msg_name.xmsbt", files[0].path)
+
+    def test_remap_plan_skips_auxiliary_only_group(self):
+        audit = {"entries": [{
+            "mod": "Result Effect", "fighter": "mario", "vanilla_replacements": [0],
+            "extra_slots": [], "installed_color_num": 8, "classification": "auxiliary_only",
+        }]}
+        with tempfile.TemporaryDirectory() as temp:
+            self.assertEqual([], build_remap_plan(audit, Path(temp))["fighters"])
+
+    def test_journaled_deployment_is_dry_run_first_and_reversible(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            mods, overlay, backup = root / "mods", root / "overlay", root / "backup"
+            active = mods / "Synthetic Mod/data.bin"
+            staged = overlay / "Synthetic Mod/data.bin"
+            active.parent.mkdir(parents=True)
+            staged.parent.mkdir(parents=True)
+            active.write_bytes(b"original")
+            staged.write_bytes(b"replacement")
+            deploy = self.REPOSITORY_ROOT / "tools/deploy_corrective_slots.py"
+            rollback = self.REPOSITORY_ROOT / "tools/rollback_slot_deployment.py"
+            base = [sys.executable, str(deploy), "--mods", str(mods), "--overlay", str(overlay), "--backup", str(backup)]
+            subprocess.run(base, check=True, capture_output=True, text=True)
+            self.assertEqual(b"original", active.read_bytes())
+            self.assertFalse((backup / "deployment-journal.json").exists())
+            subprocess.run(base + ["--apply"], check=True, capture_output=True, text=True)
+            self.assertEqual(b"replacement", active.read_bytes())
+            journal = json.loads((backup / "deployment-journal.json").read_text(encoding="utf-8"))
+            self.assertEqual("complete", journal["status"])
+            self.assertEqual("installed", journal["operations"][0]["status"])
+            rollback_base = [sys.executable, str(rollback), "--mods", str(mods), "--backup", str(backup)]
+            subprocess.run(rollback_base, check=True, capture_output=True, text=True)
+            self.assertEqual(b"replacement", active.read_bytes())
+            subprocess.run(rollback_base + ["--apply"], check=True, capture_output=True, text=True)
+            self.assertEqual(b"original", active.read_bytes())
+
     def test_remove_xmsbt_labels_preserves_other_entries(self):
         with tempfile.TemporaryDirectory() as temp:
             source = Path(temp) / "source.xmsbt"
@@ -141,7 +219,18 @@ class ScannerTests(unittest.TestCase):
             update_fighter_slot_count(source, "dolly", 19, 18, output)
             text = output.read_text(encoding="utf-8")
             self.assertIn(">19</byte>", text)
-            self.assertIn(hash40("n18_index"), text)
+            self.assertIn(hash40("c18_index"), text)
+            self.assertIn(hash40("c18_group"), text)
+
+    def test_ensure_fighter_slots_writes_index_and_group(self):
+        with tempfile.TemporaryDirectory() as temp:
+            source, output = Path(temp) / "in.xml", Path(temp) / "out.xml"
+            source.write_text('<struct><list><struct><string hash="0x0771179CD6">cloud</string><byte hash="0x090CE65AE1">8</byte></struct></list></struct>', encoding="utf-8")
+            ensure_fighter_slots(source, "cloud", 9, [8], output)
+            text = output.read_text(encoding="utf-8")
+            self.assertIn(hash40("c08_index"), text)
+            self.assertIn(hash40("c08_group"), text)
+            self.assertNotIn(hash40("n08_index"), text)
 
 
 if __name__ == "__main__":
