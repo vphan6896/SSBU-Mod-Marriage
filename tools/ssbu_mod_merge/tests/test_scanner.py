@@ -297,6 +297,26 @@ class ScannerTests(unittest.TestCase):
             self.assertFalse(plan["safe_to_stage"])
             self.assertIn("Missing slot-gate marker", plan["blockers"][0])
 
+    def test_root_integration_blocks_runtime_that_registers_custom_css_entry(self):
+        manifest = {
+            "source_character": "customhero", "root_fighter": "rootfighter",
+            "mappings": [{"source_slot": 64, "target_slot": 8}],
+            "runtime_gate": {"type": "marker", "relative_pattern": "fighter/{root_fighter}/model/body/c{source_slot:02d}/customhero.marker"},
+        }
+        with tempfile.TemporaryDirectory() as temp:
+            mod = Path(temp)
+            (mod / "config.json").write_text("{}", encoding="utf-8")
+            marker = mod / "fighter/rootfighter/model/body/c64/customhero.marker"
+            marker.parent.mkdir(parents=True)
+            marker.write_bytes(b"gate")
+            (mod / "plugin.nro").write_bytes(
+                b"ui_chara_customhero\0original_ui_chara_hash\0color_start_index"
+            )
+            plan = build_root_integration_plan(mod, manifest)
+            self.assertFalse(plan["safe_to_stage"])
+            self.assertEqual(["plugin.nro"], plan["css_registering_runtime_files"])
+            self.assertTrue(any("dedicated custom CSS entry" in blocker for blocker in plan["blockers"]))
+
     def test_root_integration_token_rewrite_does_not_touch_longer_numbers(self):
         manifest = {"source_character": "hero", "root_fighter": "mario", "mappings": [{"source_slot": 6, "target_slot": 8, "source_ui_index": 0, "target_ui_index": 8}]}
         self.assertEqual("c08/c060/chara_1_mario_08.bntx", transform_string("c06/c060/chara_1_hero_00.bntx", manifest))

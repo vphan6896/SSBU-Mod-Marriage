@@ -69,6 +69,23 @@ The repository excludes generated reports, staging output, local drive paths, mo
 
 Automatic added-slot configuration generation is deferred until the project has either an independently implemented data source or explicit permission to redistribute every required dependency.
 
+## External tool boundaries and provenance
+
+The root README maintains the authoritative link table for third-party projects used or discussed during development. Integration boundaries are deliberately narrow:
+
+- [FighterSort](https://github.com/Mode8fx/FighterSort) is dynamically loaded only when the caller explicitly supplies its checkout. Its `reslotter.py`, hash lists, and directory datasets are not copied into this repository.
+- [prc-rs/param-xml](https://github.com/ultimate-research/prc-rs) and a compatible [Smash Ultimate Tools/MSBT](https://github.com/Coolsonickirby/SmashUltimateToolsRewrite) converter are subprocess boundaries. SSBU Mod Marriage supplies paths and validates outputs; it does not vendor those binaries.
+- [`nus3audio-rs`](https://github.com/jam1garner/nus3audio-rs) is the referenced archive tool for narration work. NUS3AUDIO editing remains external until a stable semantic adapter and round-trip tests are implemented here.
+- [ArcExplorer](https://github.com/ScanMountGoat/ArcExplorer) is the referenced extractor for user-owned, version-matched inputs. Extracted game data is never a project fixture or distributable dependency.
+- [ARCropolis](https://github.com/Raytwo/ARCropolis), [Skyline](https://github.com/skyline-dev/skyline), [Smashline](https://github.com/HDR-Development/smashline), [`nro-hook-plugin`](https://github.com/ultimate-research/nro-hook-plugin), [`lib_paramconfig`](https://github.com/CSharpM7/lib_paramconfig), [CSK](https://gamebanana.com/mods/499008), [One Slot Effects](https://gamebanana.com/mods/549058), and [One Slot Victory Theme](https://github.com/Coolsonickirby/One-Slot-Victory-Theme) define runtime behavior that static reports can only approximate. Their release notes and each character mod's declared requirements remain authoritative.
+- [FightPlanner](https://github.com/FIREXDF/FightPlannerBetaSourceCode) is complementary prior art and a possible consumer of the JSON reports. The repository does not depend on or copy FightPlanner source.
+
+These links identify provenance, not blanket compatibility endorsements. Runtime dependencies must be checked together against the user's game, framework, and plugin versions before deployment.
+
+`reslot_added_costume.py` is the narrow staging wrapper used for single-costume moves. It initializes FighterSort with a caller-supplied checkout, copies only paths recognized as belonging to the source costume, and serializes the generated ARCropolis configuration. Excluding unmatched files is important for packages that bundle global CSS names, announcer calls, music, or dormant per-slot alternatives: those files would otherwise affect every costume or retain the old slot. The wrapper never edits the source directory and refuses to reuse an existing output directory.
+
+`merge_css_character.py` identifies donor character and layout records by the Hash40 of `ui_chara_<identity>`, appends each record at the next contiguous index, updates list sizes when present, and merges only message labels ending in that identity. This avoids replacing the current CSS databases with a mod author's older full database while still preserving custom fields such as `original_ui_chara_hash` and `color_start_index`.
+
 ## Root-character integration model
 
 `root_integration.py` generalizes the root-character trick without claiming to merge arbitrary moveset binaries. A manifest supplies a custom identity, the fighter whose runtime it extends, one-to-one slot/UI mappings, required runtime files, a marker-path template, and required portrait classes.
@@ -76,5 +93,7 @@ Automatic added-slot configuration generation is deferred until the project has 
 Planning resolves a singly wrapped package root, inventories every file, applies boundary-aware `cNN` and UI identity substitutions, recursively previews the same substitutions in `config.json`, and rejects two sources that would reach one destination. It also requires the root configuration, every declared runtime file, every per-slot marker, and every required portrait. The plan lists `.nro`, `.nrs`, and `.lua` files; fighter-wide files that do not contain a mapped slot component; shared message/database/narration files; and suspicious path components ending in a semicolon.
 
 The marker requirement is intentional. Slot-scoped models, UI, voices, and effects can move to added slots, but a fighter-wide plugin or motion tree remains shared by the root fighter. Preserving a marker filename allows an already marker-aware plugin to recognize only the custom costumes. If no equivalent runtime gate exists, the correct result is a blocker—not a staged package.
+
+Marker gating and CSS identity registration are independent. During planning, each `.nro`, `.nrs`, or `.lua` runtime is also scanned for the custom `ui_chara_<identity>` string together with `original_ui_chara_hash` and `color_start_index`. Finding all three blocks staging because the runtime appears to create a separate roster entry even when its battle assets live beneath the root fighter. This is a conservative static signature, not decompilation; removing that behavior requires source code or reviewed AArch64 binary analysis.
 
 Staging is a pure copy into a new, nonexistent directory. Binary files are copied byte-for-byte; only the root JSON configuration is decoded and rewritten. The tool does not update `ui_chara_db`, slot-specific MSBT labels, narration records, or one-slot effect registration beyond transformations already represented in the source configuration. Those shared-file changes remain part of the existing semantic merge and reviewed deployment workflows.

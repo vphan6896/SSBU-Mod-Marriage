@@ -18,3 +18,5 @@ can represent intentional costume-specific fallbacks and are not sufficient
 evidence of a conflict by themselves.
 
 Root-character integration uses boundary-aware substitutions so `c06` does not accidentally rewrite `c060`. The planner requires one-to-one source and target slots, verifies every declared marker and portrait, and refuses staging when any blocker remains. Runtime files and slot-independent fighter files are surfaced for manual review because copying a costume cannot make fighter-wide logic independent.
+
+Third-party conversion and runtime dependencies are intentionally kept outside the Python package. See the root [README](../../README.md#third-party-tools-and-project-references) for their upstream repositories and source pages, and the root [technical details](../../TECHNICAL_DETAILS.md#external-tool-boundaries-and-provenance) for the exact integration boundaries.

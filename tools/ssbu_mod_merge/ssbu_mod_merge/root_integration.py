@@ -112,6 +112,7 @@ def build_root_integration_plan(mod_dir: Path, manifest: dict[str, Any]) -> dict
 
     root_wide: list[str] = []
     runtime_files: list[str] = []
+    css_registering_runtime_files: list[str] = []
     shared_files: list[str] = []
     source_slot_tokens = {f"c{item['source_slot']:02d}" for item in manifest["mappings"]}
     for source in files:
@@ -126,6 +127,14 @@ def build_root_integration_plan(mod_dir: Path, manifest: dict[str, Any]) -> dict
         operations.append({"source": relative, "destination": destination, "action": "rewrite-json" if relative == "config.json" else "copy"})
         if source.suffix.lower() in RUNTIME_SUFFIXES:
             runtime_files.append(relative)
+            runtime_bytes = source.read_bytes()
+            css_registration_signatures = (
+                f"ui_chara_{manifest['source_character']}".encode("ascii"),
+                b"original_ui_chara_hash",
+                b"color_start_index",
+            )
+            if all(signature in runtime_bytes for signature in css_registration_signatures):
+                css_registering_runtime_files.append(relative)
         if relative.startswith(SHARED_PREFIXES):
             shared_files.append(relative)
         if any(part.endswith(";") for part in PurePosixPath(relative).parts):
@@ -150,6 +159,10 @@ def build_root_integration_plan(mod_dir: Path, manifest: dict[str, Any]) -> dict
 
     if not runtime_files:
         warnings.append("No .nro, .nrs, or .lua runtime file was found; confirm where the moveset logic is supplied")
+    if css_registering_runtime_files:
+        blockers.append(
+            "Runtime appears to register a dedicated custom CSS entry; moving its assets under the root fighter will not remove the injected roster tile"
+        )
     if root_wide:
         warnings.append("Fighter-wide files remain shared with the root fighter; review root_wide_files before staging")
     if shared_files:
@@ -176,6 +189,7 @@ def build_root_integration_plan(mod_dir: Path, manifest: dict[str, Any]) -> dict
         "blockers": sorted(set(blockers)),
         "warnings": sorted(set(warnings)),
         "runtime_files": runtime_files,
+        "css_registering_runtime_files": css_registering_runtime_files,
         "shared_files": shared_files,
         "root_wide_files": root_wide,
         "stale_source_config_groups": stale_config_groups,
@@ -220,7 +234,7 @@ def render_root_integration_markdown(plan: dict[str, Any]) -> str:
     ]
     for item in plan["mappings"]:
         lines.append(f"| c{item['source_slot']:02d} | c{item['target_slot']:02d} | {item.get('source_ui_index', item['source_slot']):02d} | {item.get('target_ui_index', item['target_slot']):02d} |")
-    for title, key in (("Blockers", "blockers"), ("Warnings", "warnings"), ("Runtime files", "runtime_files"), ("Shared files requiring merge review", "shared_files"), ("Root-wide files to review", "root_wide_files")):
+    for title, key in (("Blockers", "blockers"), ("Warnings", "warnings"), ("Runtime files", "runtime_files"), ("Runtime files registering a custom CSS entry", "css_registering_runtime_files"), ("Shared files requiring merge review", "shared_files"), ("Root-wide files to review", "root_wide_files")):
         lines.extend(["", f"## {title}", ""])
         lines.extend([f"- `{value}`" for value in plan[key]] or ["- None"])
     lines.extend(["", "## Interpretation", "", "This workflow relocates slot-scoped assets and rewrites path strings in `config.json`. It does not rewrite binary moveset logic. The runtime marker gate must keep the custom moveset limited to the mapped costumes; otherwise the root fighter's vanilla slots may also inherit it."])

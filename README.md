@@ -20,6 +20,10 @@ The project does not include game files, decrypted assets, clean databases, mod 
 
 The packaged commands remain read-only or staging-only. The `tools/` directory also contains advanced, parameterized deployment helpers. They default to dry runs, require an explicit `--apply`, write an incremental journal after every operation, and keep overwritten files in a separate backup tree. Fully automatic extra-slot configuration still requires a separately obtained compatible filesystem dataset whose license permits the user's use.
 
+`tools/reslot_added_costume.py` stages one costume at a new `c08+` slot. It uses a separately obtained FighterSort checkout for the game filesystem metadata, writes to a new output directory, preserves package metadata, and intentionally excludes source-slot/global files that do not map to the requested costume.
+
+`tools/merge_css_character.py` appends a donor custom-character record and matching layout record to already staged PRCXML files, merges only that identity's name labels into an existing XMSBT patch, and rejects duplicate or ambiguous identities.
+
 ## Lessons encoded in the tools
 
 - A visible filename conflict is not necessarily a semantic conflict; compare records against a clean file from the same game version.
@@ -31,6 +35,33 @@ The packaged commands remain read-only or staging-only. The `tools/` directory a
 - Only the root mod `config.json` is package metadata; a nested file with the same name may be a slot asset and must not be silently exempted.
 - Diagnostic reports are often uploaded publicly. Host paths and discovered executable locations must be redacted unless the user explicitly opts in.
 - A custom moveset can share its original fighter's CSS entry only when its runtime is gated to the added costumes. A marker in every mapped slot is evidence of that gate; an ungated fighter-wide plugin must not be treated as a safe costume merge.
+- A marker gate does not prove that a compiled runtime is roster-neutral. The root-integration audit blocks runtimes that also contain the custom `ui_chara` identity plus `original_ui_chara_hash` and `color_start_index`, a signature of dedicated CSS-entry registration.
+
+## Third-party tools and project references
+
+SSBU Mod Marriage does not bundle these projects. Follow each project's own releases, license, and compatibility notes; a binary or filesystem dataset that worked for one Smash/ARCropolis version may not be appropriate for another.
+
+| Project | How it relates to this repository | Upstream links |
+| --- | --- | --- |
+| FightPlanner | Mod management, conflict display, plugin management, and the CSS workflow that motivated several helpers here. | [Source](https://github.com/FIREXDF/FightPlannerBetaSourceCode), [project site](https://firexdf.github.io/FightPlannerWebsite/index.html), [GameBanana](https://gamebanana.com/tools/17950) |
+| FighterSort / Reslotter | Supplies the separately obtained `reslotter.py`, hashes, and directory metadata consumed by `reslot_added_costume.py` and `generate_added_slot_config.py`. | [GitHub](https://github.com/Mode8fx/FighterSort) |
+| ArcExplorer | Extracts legally owned game data such as version-matched database files and the filesystem export FighterSort can use. | [GitHub](https://github.com/ScanMountGoat/ArcExplorer), [GameBanana](https://gamebanana.com/tools/9750) |
+| ARCropolis | Runtime mod loader whose patch and added-directory behavior this project analyzes. | [GitHub](https://github.com/Raytwo/ARCropolis), [releases](https://github.com/Raytwo/ARCropolis/releases), [getting started](https://github.com/Raytwo/ARCropolis/wiki/Overview-(Getting-started)) |
+| Skyline | Runtime hooking environment used by ARCropolis and many custom-character plugins. | [GitHub](https://github.com/skyline-dev/skyline), [releases](https://github.com/skyline-dev/skyline/releases) |
+| Smashline | Runtime scripting framework used by many custom movesets. | [GitHub](https://github.com/HDR-Development/smashline), [releases](https://github.com/HDR-Development/smashline/releases) |
+| `nro-hook-plugin` | Shared NRO-hook dependency declared by several Skyline plugins and custom movesets. | [GitHub](https://github.com/ultimate-research/nro-hook-plugin), [releases](https://github.com/ultimate-research/nro-hook-plugin/releases) |
+| `lib_paramconfig` | Shared, slot-aware parameter hook used by some single-slot movesets; its upstream cautions against combining it with other plugins that hook the same parameter functions. | [GitHub](https://github.com/CSharpM7/lib_paramconfig), [releases](https://github.com/CSharpM7/lib_paramconfig/releases) |
+| The CSK Collection | Current custom-slot/CSS dependency used by many custom characters; it also supersedes several older one-slot use cases in modern setups. | [GameBanana](https://gamebanana.com/mods/499008), [developer API](https://github.com/Coolsonickirby/the_csk_collection_api) |
+| One Slot Effects | Per-costume effect runtime whose `new-dir-files` registration requirements informed the effect checks. | [GameBanana](https://gamebanana.com/mods/549058) |
+| One Slot Victory Theme | Older per-costume victory-fanfare plugin encountered during crash diagnosis. Check the mod's dependency instructions before installing it alongside CSK. | [GitHub](https://github.com/Coolsonickirby/One-Slot-Victory-Theme) |
+| `nus3audio-rs` | Command-line inspection, extraction, replacement, and rebuilding of narration NUS3AUDIO archives. | [GitHub](https://github.com/jam1garner/nus3audio-rs) |
+| `prc-rs` / `param-xml` | PRC-to-XML conversion and assembly used by the semantic merge workflow. | [GitHub](https://github.com/ultimate-research/prc-rs) |
+| paracobNET | Alternative PRC parameter library/editor detected by the scanner and useful for manual inspection. | [GitHub](https://github.com/BenHall-7/paracobNET) |
+| Smash Ultimate Tools / MSBT editor | Source and web tooling around MSBT conversion/editing. The merge CLI accepts a compatible user-supplied converter rather than redistributing one. | [Website](https://www.smashultimatetools.com/), [current rewrite source](https://github.com/Coolsonickirby/SmashUltimateToolsRewrite), [archived original source](https://github.com/Coolsonickirby/smashultimatewebtools) |
+| GameBanana SSBU hub | Primary source pages, requirements, updates, issues, and comments for the individual mods being diagnosed. | [SSBU hub](https://gamebanana.com/games/6498) |
+| Smash Ultimate Modding Documentation | Community file-format and tooling reference useful for checking available editors and converters. | [Documentation](https://coolsonickirby.github.io/Smash-Ultimate-Documentation/), [file-format index](https://coolsonickirby.github.io/Smash-Ultimate-Documentation/File%20Formats/) |
+
+Related prior art worth comparing includes [ultimate-reslotter](https://github.com/erik-bobinski/ultimate-reslotter), which automates costume and one-slot-effect reslotting. SSBU Mod Marriage focuses on cross-mod semantic conflicts, auditable dry runs, root-character safety gates, and reversible deployment rather than replacing that tool.
 
 ## Installation
 
