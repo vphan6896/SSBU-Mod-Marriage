@@ -47,6 +47,18 @@ The auditor treats model/body, motion/body, fighter voice, and portrait paths as
 
 An added costume requires more than increasing `color_num`. Each visible slot must be contiguous from `c08`, have `cNN_index` and `cNN_group` fields in `ui_chara_db`, provide the relevant CSS portrait classes, and have ARCropolis directory inheritance and file registration in `config.json`. The previous helper incorrectly emitted `nNN_index`; the corrected helper emits `cNN_index` plus `cNN_group` and is covered by regression tests.
 
+FighterSort-style rewrites may retain the source mod's original `new-dir-files` bucket. For a c00-c07 source moved to c08 or higher, `remove_vanilla_source_file_group` deletes only that stale fighter bucket after target generation; target inheritance maps remain intact because their vanilla paths are source keys, not registered destinations. This prevents an added-slot package from continuing to override the original vanilla costume.
+
+Share maps are treated as ordered package metadata, not a conventional
+one-source dependency graph. Known-good extra-slot packages can intentionally
+list the same destination under several vanilla sources for costume-specific
+fallback behavior. Validation therefore checks registration and reachability
+without deleting those entries.
+
+One-slot `.eff` resources are file additions even when their filename already
+contains a valid costume suffix. Each `effect/fighter/<name>/ef_<name>_cNN.eff`
+must therefore appear in the `fighter/<name>/cNN` list under `new-dir-files`.
+
 `prepare_corrective_deployment.py` applies a reviewed JSON slot specification to a separate staged database XML. `generate_added_slot_config.py` accepts an explicit path to a separately obtained FighterSort-compatible checkout; none of its code or datasets are bundled.
 
 `deploy_corrective_slots.py` installs a reviewed overlay only with `--apply`. It writes `deployment-journal.json` before mutation and rewrites it after each copied or already-installed file so interruption remains observable and resumable. Overwritten originals are retained under the chosen backup root. `rollback_slot_deployment.py` defaults to a dry run and verifies the journal's recorded mods root before restoring anything.
@@ -56,3 +68,13 @@ An added costume requires more than increasing `color_num`. Each visible slot mu
 The repository excludes generated reports, staging output, local drive paths, mod inventories, downloaded executables, game-derived data, and third-party hash/directory datasets. Tests construct small synthetic trees at runtime and contain no game assets.
 
 Automatic added-slot configuration generation is deferred until the project has either an independently implemented data source or explicit permission to redistribute every required dependency.
+
+## Root-character integration model
+
+`root_integration.py` generalizes the root-character trick without claiming to merge arbitrary moveset binaries. A manifest supplies a custom identity, the fighter whose runtime it extends, one-to-one slot/UI mappings, required runtime files, a marker-path template, and required portrait classes.
+
+Planning resolves a singly wrapped package root, inventories every file, applies boundary-aware `cNN` and UI identity substitutions, recursively previews the same substitutions in `config.json`, and rejects two sources that would reach one destination. It also requires the root configuration, every declared runtime file, every per-slot marker, and every required portrait. The plan lists `.nro`, `.nrs`, and `.lua` files; fighter-wide files that do not contain a mapped slot component; shared message/database/narration files; and suspicious path components ending in a semicolon.
+
+The marker requirement is intentional. Slot-scoped models, UI, voices, and effects can move to added slots, but a fighter-wide plugin or motion tree remains shared by the root fighter. Preserving a marker filename allows an already marker-aware plugin to recognize only the custom costumes. If no equivalent runtime gate exists, the correct result is a blocker—not a staged package.
+
+Staging is a pure copy into a new, nonexistent directory. Binary files are copied byte-for-byte; only the root JSON configuration is decoded and rewritten. The tool does not update `ui_chara_db`, slot-specific MSBT labels, narration records, or one-slot effect registration beyond transformations already represented in the source configuration. Those shared-file changes remain part of the existing semantic merge and reviewed deployment workflows.

@@ -1,5 +1,6 @@
 YouTubeToSmash-*.zip
 staging/
+.tmp/
 reports/
 vendor/
 /*.png

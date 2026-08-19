@@ -35,6 +35,20 @@ def clone_config_slot(config: dict[str, object], fighter: str, template: int, ta
     return result
 
 
+def remove_vanilla_source_file_group(config: dict[str, object], fighter: str, source_slot: int) -> bool:
+    """Remove a stale vanilla-slot file bucket after its payload is reslotted.
+
+    FighterSort retains an input config's ``new-dir-files`` bucket. When a
+    c00-c07 replacement is rewritten to an added slot, leaving that bucket in
+    the generated config can continue registering overrides against the
+    original vanilla costume even though the physical files were moved.
+    """
+    if not 0 <= source_slot <= 7:
+        raise ValueError(f"Expected a vanilla source slot, got c{source_slot:02d}")
+    groups = config.setdefault("new-dir-files", {})
+    return groups.pop(f"fighter/{fighter}/c{source_slot:02d}", None) is not None
+
+
 def update_fighter_slot_count(xml_source: Path, fighter: str, color_num: int, added_slot: int, xml_output: Path) -> None:
     import xml.etree.ElementTree as ET
 

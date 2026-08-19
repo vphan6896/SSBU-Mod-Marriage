@@ -1,0 +1,29 @@
+{
+  "source_character": "customhero",
+  "root_fighter": "rootfighter",
+  "mappings": [
+    {
+      "source_slot": 64,
+      "target_slot": 8,
+      "source_ui_index": 0,
+      "target_ui_index": 8
+    },
+    {
+      "source_slot": 65,
+      "target_slot": 9,
+      "source_ui_index": 1,
+      "target_ui_index": 9
+    }
+  ],
+  "required_runtime_files": [
+    "plugin.nro"
+  ],
+  "runtime_gate": {
+    "type": "marker",
+    "relative_pattern": "fighter/{root_fighter}/model/body/c{source_slot:02d}/customhero.marker"
+  },
+  "portraits": {
+    "required_classes": [0, 1],
+    "relative_pattern": "ui/replace/chara/chara_{portrait_class}/chara_{portrait_class}_{source_character}_{source_ui_index:02d}.bntx"
+  }
+}

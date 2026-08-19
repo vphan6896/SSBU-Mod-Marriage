@@ -13,6 +13,7 @@ The project does not include game files, decrypted assets, clean databases, mod 
 - Nested package-root discovery for downloads shaped like `Package/Actual Mod/fighter/...`.
 - CSS preview checks that require a slot-numbered `chara_1` BNTX container.
 - Collision-free dry allocation plans for moving replacements to `c08+`.
+- Manifest-driven planning and staging for slot-gated custom movesets mounted under their root fighter.
 - Staged PRC/MSBT merge generation through user-supplied conversion tools.
 - JSON and Markdown reports suitable for other applications, including mod managers.
 - Shareable JSON reports with host paths redacted by default; absolute paths require an explicit opt-in.
@@ -29,6 +30,7 @@ The packaged commands remain read-only or staging-only. The `tools/` directory a
 - Removable-media deployment may outlast an interactive command window. Work must be resumable and journaled incrementally rather than recording a manifest only at the end.
 - Only the root mod `config.json` is package metadata; a nested file with the same name may be a slot asset and must not be silently exempted.
 - Diagnostic reports are often uploaded publicly. Host paths and discovered executable locations must be redacted unless the user explicitly opts in.
+- A custom moveset can share its original fighter's CSS entry only when its runtime is gated to the added costumes. A marker in every mapped slot is evidence of that gate; an ungated fighter-wide plugin must not be treated as a safe costume merge.
 
 ## Installation
 
@@ -71,6 +73,44 @@ ssbu-slot-plan `
   --json '.\output\plan.json' `
   --markdown '.\output\plan.md'
 ```
+
+### Mount a slot-gated moveset under its root fighter
+
+Start from [the synthetic manifest](examples/root-integration.json) and replace its identities, source/target slots, marker pattern, runtime requirements, and portrait requirements with values verified in the mod package.
+
+```powershell
+# Read-only analysis. Exit code 2 means the plan has blockers.
+ssbu-root-plan `
+  'X:\path\to\custom-character-mod' `
+  '.\my-root-integration.json' `
+  --json '.\output\root-plan.json' `
+  --markdown '.\output\root-plan.md'
+
+# Optional: copy the validated transformed package into a new folder.
+# The source mod remains untouched and the output must not already exist.
+ssbu-root-plan `
+  'X:\path\to\custom-character-mod' `
+  '.\my-root-integration.json' `
+  --stage '.\staging\custom-character-on-root'
+```
+
+The tool maps `cNN` paths and palette UI identities, recursively rewrites string paths in the root `config.json`, preserves marker filenames, checks required portraits, detects output collisions, and inventories fighter-wide and shared files for manual review. Suspicious archive paths such as a component ending in `;` are also reported. It deliberately does not edit binary moveset code, the live `ui_chara_db`, MSBT names, narration archives, or an installed mods directory.
+
+This is the reusable form of the Krystal→Dark Pit trick: Krystal's plugin already used per-costume marker files, so its costumes could be placed in added Dark Pit slots while retaining the marker that selects Krystal's runtime logic. The same idea is unsafe for a plugin that applies to every slot of its root fighter.
+
+When a vanilla replacement is rewritten into an added slot, remove its stale
+`fighter/<name>/c00-c07` entry from `new-dir-files`. Keeping that source bucket
+can continue registering an override against the original costume even after
+the physical payload has moved.
+
+Preserve share mappings produced by a known-good package or compatible
+reslotter. Multiple source entries can intentionally provide slot-specific
+fallbacks; they must not be collapsed based only on a filename pattern.
+
+One-slot effect files also require explicit `new-dir-files` registration under
+the costume group they serve. Merely naming an effect `ef_<fighter>_cNN.eff`
+is insufficient and can fault inside the one-slot-effects plugin when the
+costume loads.
 
 ## Advanced deployment helpers
 

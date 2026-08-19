@@ -1,0 +1,24 @@
+{
+  "source_character": "sasuke",
+  "root_fighter": "marth",
+  "mappings": [
+    {"source_slot": 64, "target_slot": 8, "source_ui_index": 0, "target_ui_index": 8},
+    {"source_slot": 65, "target_slot": 9, "source_ui_index": 1, "target_ui_index": 9},
+    {"source_slot": 66, "target_slot": 10, "source_ui_index": 2, "target_ui_index": 10},
+    {"source_slot": 67, "target_slot": 11, "source_ui_index": 3, "target_ui_index": 11},
+    {"source_slot": 68, "target_slot": 12, "source_ui_index": 4, "target_ui_index": 12},
+    {"source_slot": 69, "target_slot": 13, "source_ui_index": 5, "target_ui_index": 13},
+    {"source_slot": 70, "target_slot": 14, "source_ui_index": 6, "target_ui_index": 14},
+    {"source_slot": 71, "target_slot": 15, "source_ui_index": 7, "target_ui_index": 15},
+    {"source_slot": 72, "target_slot": 16, "source_ui_index": 8, "target_ui_index": 16}
+  ],
+  "required_runtime_files": ["plugin.nro"],
+  "runtime_gate": {
+    "type": "marker",
+    "relative_pattern": "fighter/{root_fighter}/model/body/c{source_slot:02d}/sasuke.marker"
+  },
+  "portraits": {
+    "required_classes": [0, 1, 2, 3, 4, 6],
+    "relative_pattern": "ui/replace/chara/chara_{portrait_class}/chara_{portrait_class}_{source_character}_{source_ui_index:02d}.bntx"
+  }
+}
