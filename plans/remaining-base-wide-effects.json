@@ -1,0 +1,14 @@
+{
+  "conversions": [
+    {"mod": "(Kazuya c03) Kiryu Combined Messypro Mods", "fighter": "demon", "slots": [11]},
+    {"mod": "(Moveset) Sasuke Uchiha", "fighter": "marth", "slots": [64, 65, 66, 67, 68, 69, 70, 71, 72]},
+    {"mod": "[Non SV] (Terry All Slots) Jotaro Kujo", "fighter": "dolly", "slots": [11, 12, 13, 14, 15, 16, 17, 18]},
+    {"mod": "Crash Bandicoot", "fighter": "mariod", "slots": [11]},
+    {
+      "mod": "Ghost Rider Simon",
+      "fighter": "simon",
+      "slots": [5],
+      "drop_shared": ["effect/fighter/simon/trail/tex_simon_whip1.nutexb"]
+    }
+  ]
+}

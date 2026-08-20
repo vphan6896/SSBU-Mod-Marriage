@@ -1,0 +1,16 @@
+{
+  "fighter": "ike",
+  "remove": [
+    {
+      "mod": "DarthVaderOverIke",
+      "reason": "Keep the c08 costume but remove its all-slot effect archive and vanilla-named shared trail textures.",
+      "paths": [
+        "effect/fighter/ike/ef_ike.eff",
+        "effect/fighter/ike/trail/tex_ike_sword1.nutexb",
+        "effect/fighter/ike/trail/tex_ike_sword2.nutexb",
+        "effect/fighter/ike/trail/tex_ike_sword5.nutexb",
+        "effect/fighter/ike/trail/tex_ike_sword6.nutexb"
+      ]
+    }
+  ]
+}

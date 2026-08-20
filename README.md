@@ -61,6 +61,7 @@ SSBU Mod Marriage does not bundle these projects. Follow each project's own rele
 | Smash Ultimate Tools / MSBT editor | Source and web tooling around MSBT conversion/editing. The merge CLI accepts a compatible user-supplied converter rather than redistributing one. | [Website](https://www.smashultimatetools.com/), [current rewrite source](https://github.com/Coolsonickirby/SmashUltimateToolsRewrite), [archived original source](https://github.com/Coolsonickirby/smashultimatewebtools) |
 | GameBanana SSBU hub | Primary source pages, requirements, updates, issues, and comments for the individual mods being diagnosed. | [SSBU hub](https://gamebanana.com/games/6498) |
 | Smash Ultimate Modding Documentation | Community file-format and tooling reference useful for checking available editors and converters. | [Documentation](https://coolsonickirby.github.io/Smash-Ultimate-Documentation/), [file-format index](https://coolsonickirby.github.io/Smash-Ultimate-Documentation/File%20Formats/) |
+| Ultimate Training Modpack | Skyline training-mode plugin considered during crash isolation. A possible launch-crash interaction is documented only as an unconfirmed observation pending controlled reproduction. | [GitHub](https://github.com/jugeeya/UltimateTrainingModpack), [releases](https://github.com/jugeeya/UltimateTrainingModpack/releases), [issues](https://github.com/jugeeya/UltimateTrainingModpack/issues) |
 
 Related prior art worth comparing includes [ultimate-reslotter](https://github.com/erik-bobinski/ultimate-reslotter), which automates costume and one-slot-effect reslotting. SSBU Mod Marriage focuses on cross-mod semantic conflicts, auditable dry runs, root-character safety gates, and reversible deployment rather than replacing that tool.
 
@@ -165,9 +166,32 @@ Scanning, auditing, and planning are read-only. Generated artifacts are written 
 
 Advanced deployment helpers preserve that separation: dry run is the default, mutation requires `--apply`, backups must live outside the active mods directory, and rollback verifies that a journal belongs to the selected mods root.
 
+### Strip reviewed base-fighter-wide overrides
+
+Use `tools/strip_base_fighter_overrides.py` when a costume should remain
+installed but bundles an unscoped base-fighter effect, trail resource, motion,
+or parameter file. The command accepts only explicitly listed files from a JSON
+manifest, defaults to a dry run, and refuses to remove ordinary `cNN` assets.
+
+```powershell
+python tools\strip_base_fighter_overrides.py `
+  --mods-root 'X:\ultimate\mods' `
+  --manifest '.\plans\ike-wide-overrides.json'
+```
+
+Apply mode additionally requires a new backup directory. Each file is copied
+and SHA-256 verified before any source file is removed.
+
+For an effect archive that should remain available on specific costumes, use
+`tools/scope_fighter_effects.py` instead of stripping it. A manifest names the
+base fighter and target slots. The tool copies `ef_<fighter>.eff` to registered
+`ef_<fighter>_cNN.eff` files, updates each `new-dir-files` costume group, backs
+up the original effect and configuration, and removes the all-slot source.
+
 ## Documentation
 
 - [Technical details](TECHNICAL_DETAILS.md)
+- [Troubleshooting and compatibility observations](TROUBLESHOOTING.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
 

@@ -81,6 +81,7 @@ The root README maintains the authoritative link table for third-party projects 
 - [FightPlanner](https://github.com/FIREXDF/FightPlannerBetaSourceCode) is complementary prior art and a possible consumer of the JSON reports. The repository does not depend on or copy FightPlanner source.
 - [CSK CSS Manager](https://ko-fi.com/coolsonickirby) is a separate graphical authoring workflow for custom CSS records. Its output can be inspected by this project's scanners, but the application is not invoked or redistributed here. The [CSK Collection page](https://gamebanana.com/mods/499008) remains the runtime reference, and third-party mirrors are intentionally not linked.
 - [`prcEditor`](https://github.com/BenHall-7/paracobNET/tree/master/prcEditor) is the graphical editor shipped from the paracobNET repository. It is appropriate for manual record inspection; automated merge and round-trip validation continue to use a ParamXML-compatible command-line boundary so operations are reproducible.
+- [Ultimate Training Modpack](https://github.com/jugeeya/UltimateTrainingModpack) is a Skyline runtime plugin, so filesystem collision scans cannot prove or disprove interactions with other hooks. The [troubleshooting note](TROUBLESHOOTING.md#ultimate-training-modpack-unconfirmed-launch-crash-interaction) therefore records the observation separately and requires alternating, repeated A/B launches before treating it as evidence of a compatibility defect.
 
 These links identify provenance, not blanket compatibility endorsements. Runtime dependencies must be checked together against the user's game, framework, and plugin versions before deployment.
 
@@ -99,3 +100,23 @@ The marker requirement is intentional. Slot-scoped models, UI, voices, and effec
 Marker gating and CSS identity registration are independent. During planning, each `.nro`, `.nrs`, or `.lua` runtime is also scanned for the custom `ui_chara_<identity>` string together with `original_ui_chara_hash` and `color_start_index`. Finding all three blocks staging because the runtime appears to create a separate roster entry even when its battle assets live beneath the root fighter. This is a conservative static signature, not decompilation; removing that behavior requires source code or reviewed AArch64 binary analysis.
 
 Staging is a pure copy into a new, nonexistent directory. Binary files are copied byte-for-byte; only the root JSON configuration is decoded and rewritten. The tool does not update `ui_chara_db`, slot-specific MSBT labels, narration records, or one-slot effect registration beyond transformations already represented in the source configuration. Those shared-file changes remain part of the existing semantic merge and reviewed deployment workflows.
+
+## Base-fighter-wide override isolation
+
+`strip_base_fighter_overrides.py` removes only paths named in a reviewed JSON
+manifest. Its classifier recognizes an unscoped `ef_<fighter>.eff`, resources
+under the fighter's shared `trail` directory, and motion or parameter paths
+that contain no `cNN` component. Costume-scoped effect archives such as
+`ef_ike_c104.eff` and motion trees containing `c104` are rejected. Apply mode
+requires a nonexistent backup root, copies files with metadata, verifies every
+SHA-256 digest, and only then unlinks the active copies. Compiled moveset NROs
+are deliberately outside this workflow because removing one disables the added
+fighter rather than isolating its assets.
+
+`scope_fighter_effects.py` is the preserving counterpart. It clones an
+unscoped effect archive once per reviewed costume, names each copy using the
+One Slot Effects `ef_<fighter>_cNN.eff` convention, and registers it under the
+matching `fighter/<fighter>/cNN` `new-dir-files` group. Existing scoped targets
+are never overwritten. Optional shared trail files may be removed only when
+they are explicitly listed; this is useful for vanilla-named texture overrides
+that would otherwise continue leaking into every costume of the base fighter.
