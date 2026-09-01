@@ -67,6 +67,14 @@ must therefore appear in the `fighter/<name>/cNN` list under `new-dir-files`.
 
 The repository excludes generated reports, staging output, local drive paths, mod inventories, downloaded executables, game-derived data, and third-party hash/directory datasets. Tests construct small synthetic trees at runtime and contain no game assets.
 
+GitHub Actions installs the package and uses `tools/run_tests.py` to run both
+test trees on Python 3.11, 3.12, and 3.13. The runner adds the package source
+directory explicitly, so the same command also works from a clean checkout.
+`tools/check_public_tree.py` then scans Git-tracked text files
+for common personal profile paths and a known local backup-label pattern. Binary
+files are skipped, and the check deliberately remains narrower than a secret
+scanner to avoid pretending that pattern matching replaces review.
+
 Automatic added-slot configuration generation is deferred until the project has either an independently implemented data source or explicit permission to redistribute every required dependency.
 
 ## External tool boundaries and provenance

@@ -32,4 +32,4 @@ where = ["tools/ssbu_mod_merge"]
 include = ["ssbu_mod_merge*"]
 
 [tool.pytest.ini_options]
-testpaths = ["tools/ssbu_mod_merge/tests"]
+testpaths = ["tools"]

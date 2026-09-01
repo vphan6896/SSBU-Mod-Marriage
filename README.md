@@ -17,6 +17,7 @@ The project does not include game files, decrypted assets, clean databases, mod 
 - Staged PRC/MSBT merge generation through user-supplied conversion tools.
 - JSON and Markdown reports suitable for other applications, including mod managers.
 - Shareable JSON reports with host paths redacted by default; absolute paths require an explicit opt-in.
+- Synthetic CI coverage for the packaged commands and advanced helpers, plus a narrow tracked-file privacy check.
 
 The packaged commands remain read-only or staging-only. The `tools/` directory also contains advanced, parameterized deployment helpers. They default to dry runs, require an explicit `--apply`, write an incremental journal after every operation, and keep overwritten files in a separate backup tree. Fully automatic extra-slot configuration still requires a separately obtained compatible filesystem dataset whose license permits the user's use.
 
